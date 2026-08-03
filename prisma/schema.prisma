@@ -1,0 +1,151 @@
+generator client {
+    provider = "prisma-client-js"
+}
+
+datasource db {
+    provider = "mysql"
+    url      = env("DATABASE_URL")
+}
+
+model Admin {
+    id        String   @id @unique
+    name      String
+    userId    String   @unique @map("user_id")
+    password  String
+    createdAt DateTime @default(now()) @map("created_at")
+    updatedAt DateTime @updatedAt @map("updated_at")
+
+    @@map("admins")
+}
+
+model Judge {
+    id                String             @id @unique
+    name              String
+    email             String             @unique
+    phoneNo           String             @map("phone_no")
+    password          String
+    organization      String
+    designation       String
+    createdAt         DateTime           @default(now()) @map("created_at")
+    updatedAt         DateTime           @updatedAt @map("updated_at")
+    problemStatements ProblemStatement[] @relation("JudgeProblemStatements")
+    scores            Score[]
+
+    @@map("judges")
+}
+
+model ProblemStatement {
+    id                  String   @id @unique
+    psId                String   @unique @map("ps_id")
+    title               String
+    description         String   @db.Text
+    document            String?
+    relatedOrganization Json?    @map("related_organization")
+    createdAt           DateTime @default(now()) @map("created_at")
+    updatedAt           DateTime @updatedAt @map("updated_at")
+    judges              Judge[]  @relation("JudgeProblemStatements")
+    teams               Team[]
+
+    @@map("problem_statements")
+}
+
+model Team {
+    id                 String           @id @unique
+    teamId             String           @unique @map("team_id")
+    teamName           String           @map("team_name")
+    collegeId          String?          @map("college_id")
+    collegeName        String           @map("college_name")
+    problemStatementId String           @map("problem_statement_id")
+    problemStatement   ProblemStatement @relation(fields: [problemStatementId], references: [id])
+    participants       Participant[]
+    mentorName         String           @map("mentor_name")
+    mentorEmail        String           @map("mentor_email")
+    mentorWhatsapp     String           @map("mentor_wp")
+    mentorPhone        String           @map("mentor_phone_no")
+    mentorDepartment   String           @map("mentor_department")
+    mentorDesignation  String           @map("mentor_designation")
+    createdAt          DateTime         @default(now()) @map("created_at")
+    updatedAt          DateTime         @updatedAt @map("updated_at")
+    scores             Score[]
+
+    @@map("teams")
+}
+
+enum ParticipantRole {
+    PARTICIPANT
+    TEAM_LEAD
+}
+
+model Participant {
+    id             String          @id @unique
+    name           String
+    email          String
+    regdNo         String          @map("regd_no")
+    contactDetails String          @map("contact_details")
+    role           ParticipantRole @default(PARTICIPANT)
+    teamId         String          @map("team_id")
+    team           Team            @relation(fields: [teamId], references: [id])
+    createdAt      DateTime        @default(now()) @map("created_at")
+    updatedAt      DateTime        @updatedAt @map("updated_at")
+
+    @@map("participants")
+}
+
+model EvaluationRound {
+    id          String     @id @unique
+    name        String
+    description String?
+    order       Int        @default(0)
+    isActive    Boolean    @default(false) @map("is_active")
+    subRounds   SubRound[]
+    createdAt   DateTime   @default(now()) @map("created_at")
+    updatedAt   DateTime   @updatedAt @map("updated_at")
+
+    @@map("evaluation_rounds")
+}
+
+model SubRound {
+    id          String          @id @unique
+    roundId     String          @map("round_id")
+    round       EvaluationRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+    name        String
+    description String?
+    order       Int             @default(1)
+    isDefault   Boolean         @default(false) @map("is_default")
+    criteria    Criteria[]
+    createdAt   DateTime        @default(now()) @map("created_at")
+    updatedAt   DateTime        @updatedAt @map("updated_at")
+
+    @@map("sub_rounds")
+}
+
+model Criteria {
+    id          String   @id @unique
+    subRoundId  String   @map("sub_round_id")
+    subRound    SubRound @relation(fields: [subRoundId], references: [id], onDelete: Cascade)
+    name        String
+    description String?
+    maxMarks    Decimal  @map("max_marks") @db.Decimal(10, 2)
+    scores      Score[]
+    createdAt   DateTime @default(now()) @map("created_at")
+    updatedAt   DateTime @updatedAt @map("updated_at")
+
+    @@map("criteria")
+}
+
+model Score {
+    id          String   @id @unique
+    judgeId     String   @map("judge_id")
+    judge       Judge    @relation(fields: [judgeId], references: [id], onDelete: Cascade)
+    teamId      String   @map("team_id")
+    team        Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+    criteriaId  String   @map("criteria_id")
+    criteria    Criteria @relation(fields: [criteriaId], references: [id], onDelete: Cascade)
+    marks       Decimal  @db.Decimal(10, 2)
+    remarks     String?
+    submittedAt DateTime @default(now()) @map("submitted_at")
+    updatedAt   DateTime @updatedAt @map("updated_at")
+
+    @@unique([judgeId, teamId, criteriaId])
+    @@map("scores")
+}
